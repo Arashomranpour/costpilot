@@ -25,6 +25,9 @@ jobs:
         with: { node-version: 22 }
       - run: npm ci
       - run: npm run build
+        env:
+          # Placeholder (example.clerk.accounts.dev): checks that the site builds, never deployed.
+          NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: pk_test_ZXhhbXBsZS5jbGVyay5hY2NvdW50cy5kZXYk
   terraform:
     runs-on: ubuntu-latest
     defaults: { run: { working-directory: terraform/1_app } }

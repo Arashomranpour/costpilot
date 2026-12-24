@@ -102,7 +102,9 @@ resource "aws_lambda_function" "api" {
 
   environment {
     variables = {
-      SESSIONS_TABLE = aws_dynamodb_table.sessions.name
+      SESSIONS_TABLE           = aws_dynamodb_table.sessions.name
+      CLERK_ISSUER             = var.clerk_issuer
+      CLERK_AUTHORIZED_PARTIES = "https://${aws_cloudfront_distribution.site.domain_name}"
     }
   }
 

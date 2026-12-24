@@ -14,16 +14,17 @@ Cuts AI spend and proves quality held before it switches anything.
 6. **Tamper-evident decisions.** Every decision is hash-chained.
 
 ## Live demo
-Simulated models, prices and traffic. No API key and no login.
+Simulated models, prices and traffic. No API key. Sign-in with Clerk is required.
 
 | Method | Path | Purpose |
 |---|---|---|
-| POST | /api/sessions | New visitor session |
-| GET | /api/sessions/{id} | Current state |
-| POST | /api/sessions/{id}/advance | Process n requests |
-| POST | /api/sessions/{id}/actions | runaway, apply, drift |
+| POST | /api/session | Continue the saved run, or start again with `fresh` |
+| POST | /api/session/advance | Process n requests |
+| POST | /api/session/actions | runaway, apply, drift |
 
-State is one JSON document per visitor in DynamoDB (optimistic locking, 24 h expiry), so any Lambda
+Every route verifies the Clerk session token and uses its user ID as the storage key.
+
+State is one JSON document per user in DynamoDB (optimistic locking, 7-day expiry), so any Lambda
 instance can continue any session.
 
 ## Next

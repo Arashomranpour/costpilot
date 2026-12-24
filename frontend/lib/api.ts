@@ -20,13 +20,17 @@ export type State = {
   ledgerValid: boolean;
 };
 
-async function call<T>(path: string, body?: unknown): Promise<T> {
+export type GetToken = () => Promise<string | null>;
+
+async function call(getToken: GetToken, path: string, body: unknown): Promise<State> {
   let res: Response;
   for (let attempt = 0; ; attempt++) {
-    res = await fetch(`/api/sessions${path}`, {
+    const token = await getToken(); // Clerk tokens live for a minute, so ask for a current one every time
+    if (!token) throw new Error("Please sign in again.");
+    res = await fetch(`/api/session${path}`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body ?? {}),
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+      body: JSON.stringify(body),
     });
     // 429 and 503 mean the request was turned away before it changed anything, so retrying is safe.
     if ((res.status !== 429 && res.status !== 503) || attempt === 4) break;
@@ -35,10 +39,10 @@ async function call<T>(path: string, body?: unknown): Promise<T> {
   if (res.status === 429 || res.status === 503) throw new Error("The demo is busy right now. Please try again in a moment.");
   const data = await res.json().catch(() => null);
   if (!res.ok) throw new Error(typeof data?.detail === "string" ? data.detail : "Something went wrong. Please retry.");
-  return data as T;
+  return data as State;
 }
 
-export const createSession = () => call<{ id: string; state: State }>("");
-export const advance = (id: string, n: number) => call<State>(`/${id}/advance`, { n });
-export const act = (id: string, type: string, feature?: string) => call<State>(`/${id}/actions`, { type, feature });
+export const openSession = (t: GetToken, fresh: boolean) => call(t, "", { fresh });
+export const advance = (t: GetToken, n: number) => call(t, "/advance", { n });
+export const act = (t: GetToken, type: string, feature?: string) => call(t, "/actions", { type, feature });
 export const usd = (v: number) => v.toLocaleString("en-US", { style: "currency", currency: "USD" });

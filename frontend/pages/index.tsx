@@ -1,8 +1,10 @@
+import { useAuth, UserButton } from "@clerk/nextjs";
 import Head from "next/head";
 import { useCallback, useEffect, useRef, useState } from "react";
 import FeatureCard from "@/components/FeatureCard";
 import SpendChart from "@/components/SpendChart";
-import { act, advance, createSession, State, usd } from "@/lib/api";
+import Welcome from "@/components/Welcome";
+import { act, advance, GetToken, openSession, State, usd } from "@/lib/api";
 
 const REQUESTS_PER_TICK = 150, TICK_MS = 1000;
 const ICON: Record<string, string> = {
@@ -22,8 +24,7 @@ function hint(s: State | null, running: boolean) {
   return "Collecting evidence. Nothing switches until it is proven.";
 }
 
-export default function Home() {
-  const [id, setId] = useState<string | null>(null);
+function Dashboard({ getToken }: { getToken: GetToken }) {
   const [s, setS] = useState<State | null>(null);
   const [running, setRunning] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -45,34 +46,33 @@ export default function Home() {
     return next;
   }, []);
 
-  const reset = useCallback(() => {
+  const token = useRef(getToken);
+  token.current = getToken;
+  const open = useCallback((fresh: boolean) => {
     setRunning(false);
-    return send(async () => {
-      const r = await createSession();
-      setId(r.id);
-      return r.state;
-    });
+    return send(() => openSession(token.current, fresh));
   }, [send]);
 
-  useEffect(() => { void reset(); }, [reset]);
+  useEffect(() => { void open(false); }, [open]);
 
+  const ready = s !== null;
   const done = s?.done ?? false;
   useEffect(() => {
-    if (!running || !id || done) return;
+    if (!running || !ready || done) return;
     let live = true, timer: ReturnType<typeof setTimeout>;
     const tick = async () => {
       if (!live) return;
-      if (!document.hidden) await send(() => advance(id, REQUESTS_PER_TICK));
+      if (!document.hidden) await send(() => advance(token.current, REQUESTS_PER_TICK));
       if (live) timer = setTimeout(tick, TICK_MS);
     };
     void tick();
     return () => { live = false; clearTimeout(timer); };
-  }, [running, id, done, send]);
+  }, [running, ready, done, send]);
 
   const onAct = async (type: string, feature?: string) => {
-    if (!id) return;
+    if (!ready) return;
     setBusy(true);
-    await send(() => act(id, type, feature));
+    await send(() => act(token.current, type, feature));
     setBusy(false);
   };
 
@@ -80,20 +80,10 @@ export default function Home() {
   const agentLive = !!s?.agent?.running;
   return (
     <>
-      <Head><title>CostPilot: cut AI spend, prove quality held</title></Head>
-      <main>
-        <header className="top">
-          <div>
-            <h1>CostPilot</h1>
-            <p>Cuts AI spend, and proves quality held before it switches anything.</p>
-          </div>
-          <span className="badge">Simulated models, prices and traffic</span>
-        </header>
-
         <section className="controls" aria-label="Demo controls">
-          <button className="primary" disabled={!id || done} onClick={() => setRunning(!running)}>{running ? "Pause traffic" : "Start traffic"}</button>
+          <button className="primary" disabled={!ready || done} onClick={() => setRunning(!running)}>{running ? "Pause traffic" : "Start traffic"}</button>
           <button disabled={!running || busy || agentLive} onClick={() => onAct("runaway")}>Release a runaway agent</button>
-          <button disabled={busy} onClick={reset}>Reset</button>
+          <button disabled={busy} onClick={() => open(true)}>Reset</button>
           <p aria-live="polite">{hint(s, running)}</p>
         </section>
         {error && <p className="error" role="alert">{error}</p>}
@@ -135,6 +125,28 @@ export default function Home() {
             round of tests is kept below 5%, provided the grader is right and traffic stays similar. After a switch, one request in five is
             audited, because traffic and models change.</p>
         </section>
+    </>
+  );
+}
+
+export default function Home() {
+  const { isLoaded, isSignedIn, userId, getToken } = useAuth();
+  return (
+    <>
+      <Head><title>CostPilot: cut AI spend, prove quality held</title></Head>
+      <main>
+        <header className="top">
+          <div>
+            <h1>CostPilot</h1>
+            <p>Cuts AI spend, and proves quality held before it switches anything.</p>
+          </div>
+          <div className="account">
+            <span className="badge">Simulated models, prices and traffic</span>
+            {isSignedIn && <UserButton />}
+          </div>
+        </header>
+        {/* The key gives each account a clean dashboard if someone switches user. */}
+        {isSignedIn ? <Dashboard key={userId} getToken={getToken} /> : <Welcome loading={!isLoaded} />}
         <footer className="foot">CostPilot by Alex Omra</footer>
       </main>
     </>

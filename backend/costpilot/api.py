@@ -1,14 +1,15 @@
 import os
 import secrets
 from pathlib import Path
-from typing import Literal
+from typing import Annotated, Literal
 
-from fastapi import FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException
 from fastapi.staticfiles import StaticFiles
 from mangum import Mangum
 from pydantic import BaseModel, Field
 
 from . import world
+from .auth import current_user
 from .store import Conflict, DynamoStore, MemoryStore
 
 
@@ -22,6 +23,11 @@ def make_store():
 
 app = FastAPI(title="CostPilot")
 store = make_store()
+User = Annotated[str, Depends(current_user)]
+
+
+class Open(BaseModel):
+    fresh: bool = False
 
 
 class Advance(BaseModel):
@@ -33,47 +39,48 @@ class Action(BaseModel):
     feature: str | None = None
 
 
-def change(sid: str, fn) -> dict:
+def change(user: str, fn) -> dict:
     for _ in range(4):
-        found = store.get(sid)
+        found = store.get(user)
         if not found:
-            raise HTTPException(404, "Session not found or expired.")
+            raise HTTPException(404, "Session expired. Press Reset to start again.")
         version, state = found
         try:
             fn(state)
         except ValueError as e:
             raise HTTPException(409, str(e)) from e
         try:
-            store.put(sid, version, state)
+            store.put(user, version, state)
             return world.view(state)
         except Conflict:
             continue
     raise HTTPException(503, "Busy, please retry.")
 
 
-@app.post("/api/sessions", status_code=201)
-def create():
-    sid, state = secrets.token_urlsafe(18), world.new_world(secrets.randbits(32))
-    store.put(sid, 0, state)
-    return {"id": sid, "state": world.view(state)}
+@app.post("/api/session")
+def open_session(body: Open, user: User):
+    """Each user has one saved run: continue it, or replace it when `fresh` is set."""
+    for _ in range(4):
+        version, state = store.get(user) or (0, None)
+        if state and not body.fresh:
+            return world.view(state)
+        state = world.new_world(secrets.randbits(32))
+        try:
+            store.put(user, version, state)
+            return world.view(state)
+        except Conflict:
+            continue
+    raise HTTPException(503, "Busy, please retry.")
 
 
-@app.get("/api/sessions/{sid}")
-def read(sid: str):
-    found = store.get(sid)
-    if not found:
-        raise HTTPException(404, "Session not found or expired.")
-    return world.view(found[1])
+@app.post("/api/session/advance")
+def advance(body: Advance, user: User):
+    return change(user, lambda s: world.advance(s, body.n))
 
 
-@app.post("/api/sessions/{sid}/advance")
-def advance(sid: str, body: Advance):
-    return change(sid, lambda s: world.advance(s, body.n))
-
-
-@app.post("/api/sessions/{sid}/actions")
-def action(sid: str, body: Action):
-    return change(sid, lambda s: world.act(s, body.type, body.feature))
+@app.post("/api/session/actions")
+def action(body: Action, user: User):
+    return change(user, lambda s: world.act(s, body.type, body.feature))
 
 
 handler = Mangum(app, lifespan="off")

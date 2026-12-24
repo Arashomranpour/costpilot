@@ -73,3 +73,7 @@ th, td { text-align: right; padding: 4px 8px; border-bottom: 1px solid var(--lin
 @media (max-width: 1000px) { .features, .stats { grid-template-columns: 1fr 1fr; } .split { grid-template-columns: 1fr; } }
 @media (max-width: 560px) { .features, .stats { grid-template-columns: 1fr; } }
 @media (prefers-reduced-motion: reduce) { .bar i { transition: none; } }
+.account { display: flex; align-items: center; gap: 12px; }
+.welcome { max-width: 860px; margin-top: 20px; }
+.welcome > p { font-size: 17px; }
+.welcome img { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: 12px; }

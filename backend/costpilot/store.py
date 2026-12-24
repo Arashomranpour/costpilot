@@ -3,7 +3,7 @@ import json
 import time
 import zlib
 
-TTL_SECONDS = 24 * 3600
+TTL_SECONDS = 7 * 24 * 3600
 
 
 class Conflict(Exception):
@@ -38,7 +38,9 @@ class DynamoStore:
         return int(item["version"]), json.loads(zlib.decompress(bytes(item["state"])))
 
     def put(self, sid: str, version: int, state: dict) -> None:
-        condition = {"ConditionExpression": "attribute_not_exists(id)"} if version == 0 else {
+        condition = {
+            "ConditionExpression": "attribute_not_exists(id) OR expires < :now",
+            "ExpressionAttributeValues": {":now": int(time.time())}} if version == 0 else {
             "ConditionExpression": "version = :v", "ExpressionAttributeValues": {":v": version}}
         try:
             self.table.put_item(Item={"id": sid, "version": version + 1,
