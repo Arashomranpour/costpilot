@@ -6,12 +6,13 @@ import pytest
 from cryptography.hazmat.primitives.asymmetric import rsa
 from fastapi.testclient import TestClient
 
-from costpilot import api, auth
+from costpilot import api, auth, groq, live
 from costpilot.store import MemoryStore
 
 ISSUER, ORIGIN = "https://clerk.test", "https://app.test"
 KEY, OTHER = (rsa.generate_private_key(public_exponent=65537, key_size=2048) for _ in range(2))
-ROUTES = [("/api/session", {}), ("/api/session/advance", {"n": 1}), ("/api/session/actions", {"type": "runaway"})]
+ROUTES = [("/api/session", {}), ("/api/session/advance", {"n": 1}), ("/api/session/actions", {"type": "runaway"}),
+          ("/api/live", {}), ("/api/live/start", {}), ("/api/live/step", {}), ("/api/live/key", {})]
 
 
 def token(key=KEY, alg="RS256", drop=(), **claims):
@@ -30,7 +31,9 @@ def client(monkeypatch):
     return TestClient(api.app)
 
 
-def test_valid_token_is_accepted(client):
+def test_valid_token_is_accepted(client, monkeypatch):
+    monkeypatch.setattr(groq, "models", lambda key: set(live.MODELS.values()))
+    monkeypatch.setattr(live, "step", lambda s, key: None)
     for path, body in ROUTES:
         assert client.post(path, json=body, headers={"Authorization": f"Bearer {token()}"}).status_code == 200
 

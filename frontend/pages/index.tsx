@@ -2,6 +2,7 @@ import { useAuth, UserButton } from "@clerk/nextjs";
 import Head from "next/head";
 import { useCallback, useEffect, useRef, useState } from "react";
 import FeatureCard from "@/components/FeatureCard";
+import LiveAgent from "@/components/LiveAgent";
 import SpendChart from "@/components/SpendChart";
 import Welcome from "@/components/Welcome";
 import { act, advance, GetToken, openSession, State, usd } from "@/lib/api";
@@ -129,6 +130,20 @@ function Dashboard({ getToken }: { getToken: GetToken }) {
   );
 }
 
+function Workspace({ getToken }: { getToken: GetToken }) {
+  const [tab, setTab] = useState<"simulation" | "live">("simulation");
+  const [groqKey, setGroqKey] = useState<string | null>(null); // memory only: gone on refresh or sign-out
+  return (
+    <>
+      <nav className="tabs" aria-label="Demo mode">
+        <button aria-pressed={tab === "simulation"} onClick={() => setTab("simulation")}>Simulation<small>Simulated models, prices and traffic</small></button>
+        <button aria-pressed={tab === "live"} onClick={() => setTab("live")}>Live agent<small>Real models, synthetic tickets, your Groq key</small></button>
+      </nav>
+      {tab === "simulation" ? <Dashboard getToken={getToken} /> : <LiveAgent getToken={getToken} groqKey={groqKey} setGroqKey={setGroqKey} />}
+    </>
+  );
+}
+
 export default function Home() {
   const { isLoaded, isSignedIn, userId, getToken } = useAuth();
   return (
@@ -141,12 +156,11 @@ export default function Home() {
             <p>Cuts AI spend, and proves quality held before it switches anything.</p>
           </div>
           <div className="account">
-            <span className="badge">Simulated models, prices and traffic</span>
-            {isSignedIn && <UserButton />}
+            {isSignedIn ? <UserButton /> : <span className="badge">Simulation and live agent</span>}
           </div>
         </header>
         {/* The key gives each account a clean dashboard if someone switches user. */}
-        {isSignedIn ? <Dashboard key={userId} getToken={getToken} /> : <Welcome loading={!isLoaded} />}
+        {isSignedIn ? <Workspace key={userId} getToken={getToken} /> : <Welcome loading={!isLoaded} />}
         <footer className="foot">CostPilot by Alex Omra</footer>
       </main>
     </>

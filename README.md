@@ -6,14 +6,33 @@
 
 ![CostPilot dashboard](assets/dashboard.jpg)
 
-> The live demo uses **simulated** models, prices and traffic, so anyone can break it safely. The decision engine is
-> real, and was also run against [real Bedrock models](#results-with-real-models).
+> The demo has two modes. **Simulation** uses simulated models, prices and traffic, so anyone can break it safely.
+> **Live agent** runs a real agent on real models with your own Groq key. The decision engine is the same in both, and
+> was also run against [real Bedrock models](#results-with-real-models).
 
 ## Try it in 60 seconds
 0. **Create a free account** or sign in. Your run is saved for 7 days, on any device.
 1. **Start traffic.** Cheaper models answer copies of each request. Switch a feature once its model is proven safe.
 2. **Release a runaway agent.** It is stopped when it repeats the same call with the same result.
 3. **Secretly degrade** a switched model. Live audits notice and roll it back.
+
+## Live agent: real models, your own key
+
+Open **Live agent** and paste a [Groq key](https://console.groq.com/keys) (a free one is enough).
+
+- **Run a ticket.** A refund agent looks up the order and the policy with tools, then decides. GPT-OSS 120B and 20B get
+  the same ticket, and code checks both decisions. Every call, token, cost and response time on screen is real.
+- **Break the order tool.** The lookup always fails and the agent is told to keep retrying. The guard stops it after four
+  identical calls with the same result. If the agent gives up by itself, the page says so.
+- **Unreadable replies.** Real models sometimes write a reply that Groq cannot parse. The agent retries, and the guard
+  stops it if that keeps happening.
+
+**Your key** stays in the page's memory until you refresh or press Forget key. It is sent with each request over HTTPS,
+used to call Groq, and never saved or logged. Tests check storage, logs and error messages for it.
+
+**Limits.** Tickets and orders are synthetic. Costs use Groq's list prices of 2026-12-24, and leave out replies Groq could
+not parse because it reports no tokens for them. A free key allows about 100 requests per model a day, and proving a switch
+usually takes over 100 tickets, so expect "Not proven" there.
 
 ## Results with real models
 
@@ -44,7 +63,8 @@ flowchart LR
   CF -->|/api| GW[API Gateway, rate limited]
   GW --> L[Lambda: FastAPI + engine]
   L -->|public keys| C
-  L --> D[(DynamoDB: one run per user, 7-day expiry)]
+  L -->|Live agent, visitor's key| G[Groq]
+  L --> D[(DynamoDB: one run per user and mode, 7-day expiry)]
 ```
 
 | Part | What it does |
@@ -53,7 +73,9 @@ flowchart LR
 | [`guard.py`](backend/costpilot/guard.py) | Stops loops, and reserves each call's worst-case cost before it runs, so a budget cannot be overshot. |
 | [`ledger.py`](backend/costpilot/ledger.py) | Hash-chained decision log. |
 | [`auth.py`](backend/costpilot/auth.py) | Checks the Clerk login on every API call: signature, expiry, issuer and origin. Refuses everyone if it is not configured. |
-| [`store.py`](backend/costpilot/store.py) | One saved run per user in DynamoDB, with optimistic locking. |
+| [`store.py`](backend/costpilot/store.py) | One saved run per user and mode in DynamoDB, with optimistic locking. |
+| [`live.py`](backend/costpilot/live.py) | The real agent: tools, synthetic tickets, grading and evidence. |
+| [`groq.py`](backend/costpilot/groq.py) | One Groq call with the visitor's key. Never passes on Groq's own error text. |
 | [`world.py`](backend/costpilot/world.py) | The simulated traffic for the demo. |
 
 **The guarantee.** Across all first-round tests, the chance of approving a model that is more than 5 points worse is at
@@ -63,8 +85,8 @@ most 5%, if the grader is right and traffic stays similar. The tests check this 
 
 [Clerk](https://clerk.com) handles accounts. The site is static, so it has no Next.js middleware: the page hides the
 dashboard until you sign in, and the API enforces it by verifying the Clerk token on every request. The user ID always
-comes from that token, so one user cannot open another's run. CostPilot stores only the Clerk user ID and the simulated
-run; names and emails stay in Clerk.
+comes from that token, so one user cannot open another's run. CostPilot stores only the Clerk user ID and the demo
+runs; names and emails stay in Clerk.
 
 The demo uses a Clerk development instance, so the sign-in form shows a development label.
 
