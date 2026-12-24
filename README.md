@@ -4,7 +4,7 @@
 
 [Live demo](https://d1o4wtsts9u3x5.cloudfront.net) (free account needed) · [Design and limits](PLAN.md)
 
-![CostPilot dashboard](assets/dashboard.jpg)
+![CostPilot dashboard in simulation mode](assets/dashboard.jpg)
 
 > The demo has two modes. **Simulation** uses simulated models, prices and traffic, so anyone can break it safely.
 > **Live agent** runs a real agent on real models with your own Groq key. The decision engine is the same in both, and
@@ -19,6 +19,10 @@
 ## Live agent: real models, your own key
 
 Open **Live agent** and paste a [Groq key](https://console.groq.com/keys) (a free one is enough).
+
+![A real agent repeats the same failing order lookup four times and is stopped by the guard](assets/live-agent.png)
+
+*A real run on GPT-OSS 120B: the order tool is broken on purpose, and the guard stops the agent after four identical calls.*
 
 - **Run a ticket.** A refund agent looks up the order and the policy with tools, then decides. GPT-OSS 120B and 20B get
   the same ticket, and code checks both decisions. Every call, token, cost and response time on screen is real.
