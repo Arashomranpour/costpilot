@@ -16,3 +16,4 @@ tfplan
 build/
 out/
 .clerk/
+*.tsbuildinfo
