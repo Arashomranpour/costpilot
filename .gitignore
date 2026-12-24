@@ -1,0 +1,16 @@
+.env
+.env.*
+.claude/
+.venv/
+node_modules/
+.next/
+__pycache__/
+.pytest_cache/
+*.tfstate*
+.terraform/
+*.tfvars
+tfplan
+*.tfplan
+*_lambda.zip
+build/
+out/

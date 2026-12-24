@@ -1,0 +1,5 @@
+{
+  "mistral.mistral-large-3-675b-instruct": [0.50, 1.50],
+  "mistral.ministral-3-14b-instruct": [0.20, 0.20],
+  "mistral.ministral-3-3b-instruct": [0.10, 0.10]
+}

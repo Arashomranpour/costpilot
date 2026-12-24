@@ -1,0 +1,4 @@
+aws_region          = "us-east-1"
+requests_per_second = 8
+alert_email         = ""
+monthly_budget_usd  = 10
